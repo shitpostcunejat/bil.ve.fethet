@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bil ve Fethet - Strateji & Bilgi Oyunu</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --player: #3b82f6;
+      --player-hover: #2563eb;
+      --ai: #ef4444;
+      --neutral: #475569;
+      --accent: #f59e0b;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    header h1 {
+      font-size: 2rem;
+      letter-spacing: 1px;
+      color: #fbbf24;
+      text-shadow: 0 2px 10px rgba(251, 191, 36, 0.3);
+    }
+    header p { color: var(--muted); font-size: 0.95rem; margin-top: 4px; }
+    .scoreboard {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    .score-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-light);
+      padding: 10px 18px;
+      border-radius: 12px;
+      min-width: 140px;
+      text-align: center;
+    }
+    .score-card.player { border-top: 4px solid var(--player); }
+    .score-card.ai { border-top: 4px solid var(--ai); }
+    .score-card.level { border-top: 4px solid var(--accent); }
+    .score-card .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; }
+    .score-card .value { font-size: 1.4rem; font-weight: bold; margin-top: 4px; }
+
+    .status-bar {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--panel-light);
+      padding: 10px 20px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+      font-size: 0.95rem;
+      color: #e2e8f0;
+    }
+
+    .map-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(110px, 160px));
+      gap: 12px;
+      max-width: 720px;
+      width: 100%;
+      margin-bottom: 20px;
+    }
+    .region {
+      background: var(--neutral);
+      border: 2px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 16px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.2s ease;
+      position: relative;
+      user-select: none;
+    }
+    .region:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(0,0,0,0.35); }
+    .region.player { background: linear-gradient(145deg, #2563eb, #1d4ed8); border-color: #93c5fd; }
+    .region.ai { background: linear-gradient(145deg, #dc2626, #b91c1c); border-color: #fca5a5; }
+    .region.capital::after {
+      content: "★";
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      color: #fde047;
+      font-size: 0.95rem;
+    }
+    .region .name { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }
+    .region .owner { font-size: 0.78rem; opacity: 0.9; }
+    .region .pts { font-size: 0.75rem; color: #fde68a; margin-top: 4px; }
+
+    .controls { display: flex; gap: 12px; }
+    button.btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button.btn:hover { opacity: 0.9; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--panel-light);
+      border-radius: 16px;
+      max-width: 520px;
+      width: 100%;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge.kolay { background: #166534; color: #bbf7d0; }
+    .badge.orta { background: #854d0e; color: #fef08a; }
+    .badge.zor { background: #9a3412; color: #fed7aa; }
+    .badge.cokzor { background: #991b1b; color: #fecaca; }
+    .timer { font-weight: 700; color: #fbbf24; font-size: 1rem; }
+    .question-text { font-size: 1.15rem; line-height: 1.45; margin-bottom: 18px; }
+    .options { display: grid; gap: 10px; }
+    .option-btn {
+      background: var(--panel-light);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 12px 14px;
+      border-radius: 10px;
+      text-align: left;
+      cursor: pointer;
+      font-size: 0.98rem;
+      transition: background 0.15s;
+    }
+    .option-btn:hover { background: #475569; }
+    .option-btn.correct { background: #15803d; border-color: #4ade80; }
+    .option-btn.wrong { background: #b91c1c; border-color: #f87171; }
+    .feedback { margin-top: 14px; font-weight: 600; min-height: 22px; text-align: center; }
+
+    @media (max-width: 540px) {
+      .map-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Bil ve Fethet</h1>
+    <p>Soruları bildikçe zorluk artar! Tarafsız ve rakip bölgeleri fethet.</p>
+  </header>
+
+  <div class="scoreboard">
+    <div class="score-card player">
+      <div class="label">Sen (Mavi)</div>
+      <div class="value" id="player-score">0 Bölge</div>
+    </div>
+    <div class="score-card level">
+      <div class="label">Zorluk Seviyesi</div>
+      <div class="value" id="current-level">Kolay</div>
+    </div>
+    <div class="score-card ai">
+      <div class="label">Rakip (Kırmızı)</div>
+      <div class="value" id="ai-score">0 Bölge</div>
+    </div>
+  </div>
+
+  <div class="status-bar" id="status-bar">
+    Sıra sende! Fethetmek istediğin tarafsız veya kırmızı bir bölgeye tıkla.
+  </div>
+
+  <div class="map-grid" id="map-grid"></div>
+
+  <div class="controls">
+    <button class="btn" id="restart-btn">Oyunu Yeniden Başlat</button>
+  </div>
+
+  <div class="modal-backdrop" id="quiz-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="badge kolay" id="difficulty-badge">Kolay</span>
+        <span class="timer" id="timer">15 sn</span>
+      </div>
+      <div class="question-text" id="question-text">Soru yükleniyor...</div>
+      <div class="options" id="options"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+  </div>
+
+  <script>
+    const REGION_NAMES = [
+      "Marmara", "Ege", "Trakya", "Kuzey Yayla",
+      "İç Ova", "Batı Kale", "Doğu Geçidi", "Fırat Vadisi",
+      "Toroslar", "Akdeniz", "Güneydoğu", "Aras Zirvesi"
+    ];
+
+    const QUESTION_BANK = {
+      1: [
+        { q: "Bir rafta 3 kitap var: Matematik, Tarih ve Fizik. Matematik Fizik'in solunda değil; Tarih en sağda. Soldan sağa sıra nedir?", opts: ["Fizik - Matematik - Tarih", "Matematik - Fizik - Tarih", "Tarih - Fizik - Matematik", "Fizik - Tarih - Matematik"], a: 0 },
+        { q: "Türkiye'nin başkenti aşağıdakilerden hangisidir?", opts: ["İstanbul", "İzmir", "Ankara", "Bursa"], a: 2 },
+        { q: "Güneş sisteminde Dünya'ya en yakın gezegen hangisidir?", opts: ["Mars", "Venüs", "Jüpiter", "Satürn"], a: 1 },
+        { q: "Bir yıl kaç mevsimden oluşur?", opts: ["3", "4", "5", "6"], a: 1 }
+      ],
+      2: [
+        { q: "Periyodik tabloda 'Fe' sembolü hangi elementi temsil eder?", opts: ["Flor", "Demir", "Fosfor", "Fermiyum"], a: 1 },
+        { q: "3, 6, 12, 24, ? örüntüsünde soru işareti yerine hangi sayı gelmelidir?", opts: ["36", "42", "48", "54"], a: 2 },
+        { q: "Dünyanın en uzun nehri olarak yaygın biçimde kabul edilen nehir hangisidir?", opts: ["Amazon", "Nil", "Mississippi", "Tuna"], a: 1 },
+        { q: "İstanbul'un fethi hangi yılda gerçekleşmiştir?", opts: ["1071", "1299", "1453", "1517"], a: 2 }
+      ],
+      3: [
+        { q: "Bir yarışta ikinciyi geçerseniz kaçıncı olursunuz?", opts: ["Birinci", "İkinci", "Üçüncü", "Dördüncü"], a: 1 },
+        { q: "Nobel Ödülleri hangi ülkede (Barış Ödülü hariç) verilmektedir?", opts: ["İsviçre", "Norveç", "İsveç", "Danimarka"], a: 2 },
+        { q: "Hangi gezegen kendi ekseni etrafında neredeyse yan yatmış şekilde döner?", opts: ["Neptün", "Uranüs", "Merkür", "Venüs"], a: 1 },
+        { q: "Suç ve Ceza romanının yazarı kimdir?", opts: ["Tolstoy", "Dostoyevski", "Çehov", "Gogol"], a: 1 }
+      ],
+      4: [
+        { q: "DNA'nın çift sarmal yapısını 1953'te açıklayan ikili hangi seçenekte doğru verilmiştir?", opts: ["Watson ve Crick", "Darwin ve Wallace", "Pasteur ve Koch", "Tesla ve Edison"], a: 0 },
+        { q: "Bir sayının karesinin 4 eksiği 45 ise, bu pozitif sayı kaçtır?", opts: ["5", "6", "7", "8"], a: 2 },
+        { q: "Aşağıdakilerden hangisi asal sayı değildir?", opts: ["29", "37", "49", "53"], a: 2 },
+        { q: "Dünya tarihindeki ilk yazılı anayasalardan biri kabul edilen Magna Carta hangi yılda imzalanmıştır?", opts: ["1215", "1492", "1789", "1689"], a: 0 }
+      ]
+    };
+
+    const LEVEL_LABELS = { 1: "Kolay", 2: "Orta", 3: "Zor", 4: "Çok Zor" };
+    const LEVEL_CLASSES = { 1: "kolay", 2: "orta", 3: "zor", 4: "cokzor" };
+
+    let regions = [];
+    let currentLevel = 1;
+    let answeredCount = 0;
+    let activeRegionIdx = null;
+    let timerInterval = null;
+    let timeLeft = 15;
+    let busy = false;
+
+    const mapGrid = document.getElementById("map-grid");
+    const playerScoreEl = document.getElementById("player-score");
+    const aiScoreEl = document.getElementById("ai-score");
+    const levelEl = document.getElementById("current-level");
+    const statusBar = document.getElementById("status-bar");
+    const quizModal = document.getElementById("quiz-modal");
+    const difficultyBadge = document.getElementById("difficulty-badge");
+    const timerEl = document.getElementById("timer");
+    const questionTextEl = document.getElementById("question-text");
+    const optionsEl = document.getElementById("options");
+    const feedbackEl = document.getElementById("feedback");
+
+    function initGame() {
+      regions = REGION_NAMES.map((name, idx) => ({
+        name,
+        owner: idx === 0 ? "player" : idx === REGION_NAMES.length - 1 ? "ai" : "neutral",
+        capital: idx === 0 || idx === REGION_NAMES.length - 1,
+        points: (idx === 0 || idx === REGION_NAMES.length - 1) ? 300 : 100
+      }));
+      currentLevel = 1;
+      answeredCount = 0;
+      busy = false;
+      statusBar.textContent = "Sıra sende! Fethetmek istediğin tarafsız veya kırmızı bir bölgeye tıkla.";
+      renderMap();
+    }
+
+    function renderMap() {
+      mapGrid.innerHTML = "";
+      let pCount = 0, aCount = 0;
+      regions.forEach((r, idx) => {
+        if (r.owner === "player") pCount++;
+        if (r.owner === "ai") aCount++;
+        const div = document.createElement("div");
+        div.className = `region ${r.owner} ${r.capital ? "capital" : ""}`;
+        div.innerHTML = `
+          <div class="name">${r.name}</div>
+          <div class="owner">${r.owner === "player" ? "Senin" : r.owner === "ai" ? "Rakibin" : "Tarafsız"}</div>
+          <div class="pts">+${r.points} Puan</div>
+        `;
+        div.onclick = () => onRegionClick(idx);
+        mapGrid.appendChild(div);
+      });
+      playerScoreEl.textContent = `${pCount} Bölge`;
+      aiScoreEl.textContent = `${aCount} Bölge`;
+      levelEl.textContent = LEVEL_LABELS[currentLevel];
+
+      if (pCount === regions.length) {
+        statusBar.textContent = "Tebrikler! Tüm haritayı fethettin! 🏆";
+        busy = true;
+      } else if (aCount === regions.length) {
+        statusBar.textContent = "Rakip tüm haritayı ele geçirdi. Tekrar dene!";
+        busy = true;
+      }
+    }
+
+    function onRegionClick(idx) {
+      if (busy) return;
+      if (regions[idx].owner === "player") {
+        statusBar.textContent = "Bu bölge zaten senin! Tarafsız veya kırmızı bir bölge seç.";
+        return;
+      }
+      activeRegionIdx = idx;
+      openQuiz();
+    }
+
+    function pickQuestion() {
+      const pool = QUESTION_BANK[currentLevel];
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function openQuiz() {
+      busy = true;
+      const qObj = pickQuestion();
+      difficultyBadge.textContent = LEVEL_LABELS[currentLevel];
+      difficultyBadge.className = `badge ${LEVEL_CLASSES[currentLevel]}`;
+      questionTextEl.textContent = qObj.q;
+      feedbackEl.textContent = "";
+      optionsEl.innerHTML = "";
+
+      qObj.opts.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.className = "option-btn";
+        btn.textContent = opt;
+        btn.onclick = () => submitAnswer(i, qObj.a, btn);
+        optionsEl.appendChild(btn);
+      });
+
+      timeLeft = 15;
+      timerEl.textContent = `${timeLeft} sn`;
+      quizModal.classList.add("active");
+
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timerEl.textContent = `${timeLeft} sn`;
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          handleRoundEnd(false, "Süre doldu!");
+        }
+      }, 1000);
+    }
+
+    function submitAnswer(chosen, correct, btnEl) {
+      clearInterval(timerInterval);
+      const buttons = optionsEl.querySelectorAll(".option-btn");
+      buttons.forEach(b => b.disabled = true);
+      if (chosen === correct) {
+        btnEl.classList.add("correct");
+        handleRoundEnd(true, "Doğru! Bölgeyi fethettin.");
+      } else {
+        btnEl.classList.add("wrong");
+        buttons[correct].classList.add("correct");
+        handleRoundEnd(false, "Yanlış cevap! Rakip hamle yapacak.");
+      }
+    }
+
+    function handleRoundEnd(won, msg) {
+      feedbackEl.textContent = msg;
+      answeredCount++;
+      if (won) {
+        regions[activeRegionIdx].owner = "player";
+        if (answeredCount % 2 === 0 && currentLevel < 4) {
+          currentLevel++;
+        }
+      } else {
+        aiMove();
+      }
+      setTimeout(() => {
+        quizModal.classList.remove("active");
+        busy = false;
+        statusBar.textContent = won
+          ? `Harika! ${regions[activeRegionIdx].name} fethedildi. Şimdi bir sonraki bölgeyi seç.`
+          : `Rakip hamlesini yaptı. Sıra tekrar sende!`;
+        renderMap();
+      }, 1300);
+    }
+
+    function aiMove() {
+      const candidates = regions
+        .map((r, i) => ({ r, i }))
+        .filter(x => x.r.owner !== "ai");
+      if (candidates.length === 0) return;
+      const neutral = candidates.filter(x => x.r.owner === "neutral");
+      const pickList = neutral.length > 0 ? neutral : candidates;
+      const target = pickList[Math.floor(Math.random() * pickList.length)];
+      regions[target.i].owner = "ai";
+    }
+
+    document.getElementById("restart-btn").addEventListener("click", initGame);
+    initGame();
+  </script>
+</body>
+</html>
